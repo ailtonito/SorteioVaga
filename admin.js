@@ -33,8 +33,28 @@ document.getElementById('toggleInscricoes').addEventListener('change', async (e)
   await db.collection('config').doc('geral').set({ inscricoesAbertas: e.target.checked }, { merge: true });
 });
 
+// ---------- caixa de regras ----------
+function preencherFormRegras() {
+  document.getElementById('regraTotalVagas').value = window.REGRAS.totalVagas;
+  document.getElementById('regraPriorizarNovos').checked = window.REGRAS.priorizarNovos !== false;
+  document.getElementById('regraTravar').checked = window.REGRAS.travarAposComplementar !== false;
+}
+
+document.getElementById('btnSalvarRegras').addEventListener('click', async () => {
+  const totalVagas = Math.max(1, parseInt(document.getElementById('regraTotalVagas').value, 10) || 36);
+  const priorizarNovos = document.getElementById('regraPriorizarNovos').checked;
+  const travarAposComplementar = document.getElementById('regraTravar').checked;
+
+  await db.collection('config').doc('regras').set(
+    { totalVagas, priorizarNovos, travarAposComplementar },
+    { merge: true }
+  );
+  mostrarMsgAdmin('regrasMsg', 'Regras salvas. Já valem para o próximo sorteio.', 'ok');
+});
+
 // ---------- carregar dados ----------
 let inscritosCache = [];
+let sorteioTravado = false;
 
 async function carregarInscritos() {
   const snap = await db.collection('inscritos').orderBy('criadoEm', 'asc').get();
@@ -47,17 +67,27 @@ async function carregarInscritos() {
   inscritosCache.forEach(p => {
     const tr = document.createElement('tr');
     const situacao = p.usouVagaAnterior
-      ? `<span class="badge fixed">Vaga fixa (${p.vagaAnterior})</span>`
-      : `<span class="badge sorted">Concorre ao sorteio</span>`;
+      ? `<span class="badge antigo">Já teve vaga (${p.vagaAnterior}) — concorre</span>`
+      : `<span class="badge novo">Novo — prioridade</span>`;
     tr.innerHTML = `<td>${p.nome}</td><td>${p.apto}</td><td>${p.proprietario === 'sim' ? 'Sim' : 'Não'}</td><td>${situacao}</td>`;
     tbody.appendChild(tr);
   });
+}
+
+function atualizarEstadoBotoes() {
+  const btnPrincipal = document.getElementById('btnSorteioPrincipal');
+  const avisoTravado = document.getElementById('avisoTravado');
+  const travaAtiva = sorteioTravado && window.REGRAS.travarAposComplementar !== false;
+  btnPrincipal.disabled = travaAtiva;
+  avisoTravado.style.display = travaAtiva ? 'block' : 'none';
 }
 
 async function carregarResultado() {
   const doc = await db.collection('sorteio').doc('atual').get();
   const resultado = doc.exists ? (doc.data().resultado || []) : [];
   const reserva = doc.exists ? (doc.data().reserva || []) : [];
+  sorteioTravado = doc.exists ? !!doc.data().travado : false;
+  atualizarEstadoBotoes();
 
   const map = new Map();
   resultado.forEach(r => map.set(r.vaga, r));
@@ -70,7 +100,8 @@ async function carregarResultado() {
   tbody.innerHTML = '';
   resultado.forEach(r => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td class="vaga">${String(r.vaga).padStart(2, '0')}</td><td>${r.nome}</td><td>${r.apto}</td>`;
+    const tag = r.grupo === 'antigo' ? '<span class="badge antigo">antigo</span>' : '<span class="badge novo">novo</span>';
+    tr.innerHTML = `<td class="vaga">${String(r.vaga).padStart(2, '0')}</td><td>${r.nome}</td><td>${r.apto}</td><td>${tag}</td>`;
     tbody.appendChild(tr);
   });
 
@@ -92,19 +123,28 @@ async function carregarResultado() {
 }
 
 async function carregarTudo() {
+  preencherFormRegras();
   await carregarInscritos();
   await carregarResultado();
 }
-window.AdminPanel = { carregarTudo };
+window.AdminPanel = {
+  carregarTudo,
+  onRegrasAtualizadas: () => { preencherFormRegras(); atualizarEstadoBotoes(); }
+};
 
 // ---------- rodar sorteio principal ----------
 document.getElementById('btnSorteioPrincipal').addEventListener('click', async () => {
+  if (sorteioTravado && window.REGRAS.travarAposComplementar !== false) {
+    mostrarMsgAdmin('sorteioMsg', 'O resultado está travado (sorteio complementar já rodou). Use "Zerar resultado" antes de sortear de novo.', 'err');
+    return;
+  }
   if (!inscritosCache.length) await carregarInscritos();
   if (!confirm('Rodar o sorteio principal com os inscritos atuais? Isso substitui qualquer resultado existente.')) return;
 
-  const { resultado, reserva } = Sorteio.gerarSorteioPrincipal(inscritosCache, TOTAL_VAGAS);
+  const opcoes = { priorizarNovos: window.REGRAS.priorizarNovos !== false };
+  const { resultado, reserva } = Sorteio.gerarSorteioPrincipal(inscritosCache, window.REGRAS.totalVagas, opcoes);
   await db.collection('sorteio').doc('atual').set({
-    resultado, reserva, atualizadoEm: firebase.firestore.FieldValue.serverTimestamp()
+    resultado, reserva, travado: false, atualizadoEm: firebase.firestore.FieldValue.serverTimestamp()
   });
   await carregarResultado();
   mostrarMsgAdmin('sorteioMsg', `Sorteio principal concluído: ${resultado.length} vaga(s) atribuída(s), ${reserva.length} na reserva.`, 'ok');
@@ -117,15 +157,16 @@ document.getElementById('btnSorteioComplementar').addEventListener('click', asyn
     mostrarMsgAdmin('sorteioMsg', 'Não há ninguém na reserva para o sorteio complementar.', 'info');
     return;
   }
-  if (!confirm('Rodar o sorteio complementar entre quem está na reserva?')) return;
+  if (!confirm('Rodar o sorteio complementar entre quem está na reserva? As vagas já sorteadas ficam como estão e o resultado passa a ficar travado.')) return;
 
   const data = doc.data();
-  const { resultado, reserva } = Sorteio.gerarSorteioComplementar(data.resultado || [], data.reserva || [], TOTAL_VAGAS);
+  const opcoes = { priorizarNovos: window.REGRAS.priorizarNovos !== false };
+  const { resultado, reserva } = Sorteio.gerarSorteioComplementar(data.resultado || [], data.reserva || [], window.REGRAS.totalVagas, opcoes);
   await db.collection('sorteio').doc('atual').set({
-    resultado, reserva, atualizadoEm: firebase.firestore.FieldValue.serverTimestamp()
+    resultado, reserva, travado: true, atualizadoEm: firebase.firestore.FieldValue.serverTimestamp()
   });
   await carregarResultado();
-  mostrarMsgAdmin('sorteioMsg', `Sorteio complementar concluído: ${reserva.length} ainda na reserva.`, 'ok');
+  mostrarMsgAdmin('sorteioMsg', `Sorteio complementar concluído: ${reserva.length} ainda na reserva. Resultado travado.`, 'ok');
 });
 
 // ---------- zerar resultado ----------

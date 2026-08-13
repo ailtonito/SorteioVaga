@@ -82,10 +82,13 @@ moradores. `https://SEU-PROJETO.web.app/#admin` é o link do painel do síndico.
    proprietário e se já usou vaga (se sim, qual — essa vaga fica fixa e sai do sorteio).
 3. Quando quiser encerrar as inscrições, **desligue** o interruptor no painel — o form
    passa a mostrar "Inscrições encerradas" para quem acessar o link.
-4. Clique em **Sorteio principal** para sortear as vagas livres entre os novos inscritos.
-   Quem não coube vai para a **Reserva**.
-5. Se alguma vaga fixa for liberada depois (morador desistiu, etc.), rode o
-   **Sorteio complementar** para sortear só entre quem ficou na reserva.
+4. Clique em **Sorteio principal**. Quem nunca teve vaga ("novo") tem prioridade nas 36
+   vagas; se sobrar vaga depois de sortear todos os novos, quem já teve vaga antes
+   ("antigo") disputa o restante. Ninguém mantém a vaga antiga automaticamente — todo
+   mundo concorre aleatoriamente. Quem não coube vai para a **Reserva**.
+5. Se alguma vaga for liberada depois (morador desistiu, etc.), rode o
+   **Sorteio complementar** — ele sorteia só entre quem ficou na reserva, respeitando a
+   mesma prioridade (novos primeiro, depois antigos).
 6. Gere o **PDF** e/ou **envie por e-mail** o resultado final.
 7. **Zerar resultado** apaga só o sorteio (o cadastro dos inscritos continua salvo) —
    use isso para recomeçar em um novo ciclo, sem perder o histórico de quem já usou vaga.
@@ -96,9 +99,32 @@ moradores. `https://SEU-PROJETO.web.app/#admin` é o link do painel do síndico.
 com esses nomes na pasta (pode ser o logo do condomínio) para o app instalar com ícone
 próprio no celular; sem eles o app funciona normalmente, só usa o ícone padrão do navegador.
 
+## Regra do sorteio (versão atual)
+
+- Ninguém mantém a vaga anterior automaticamente. Quem já usou vaga entra no sorteio
+  aleatório como qualquer outro morador — o número da vaga anterior fica só como dado
+  histórico.
+- Prioridade (ligada por padrão, ajustável na caixa "Regras do sorteio"): primeiro
+  sorteiam-se os **novos** (nunca tiveram vaga). Se novos ≥ total de vagas, todas as
+  vagas ficam com novos e nenhum antigo entra nesse ciclo. Se novos < total de vagas,
+  as vagas restantes são sorteadas entre os **antigos**.
+- Sem vaga disponível → reserva.
+- **Sorteio complementar**: preenche vagas liberadas depois, sorteando só quem está na
+  reserva (novos primeiro, se a prioridade estiver ligada). Não mexe nas vagas já
+  atribuídas no sorteio principal.
+- **Trava** (ligada por padrão): depois que o sorteio complementar rodar, quem já foi
+  sorteado permanece com a vaga — o botão "Sorteio principal" fica bloqueado até você
+  clicar em "Zerar resultado". Antes do complementar, "Sorteio principal" pode ser
+  refeito livremente (útil se algum dado for corrigido antes de fechar o sorteio).
+
+## Caixa de regras (painel do síndico)
+
+Direto no painel (`#admin`), sem editar código: total de vagas, ligar/desligar a
+prioridade para quem nunca teve vaga, e ligar/desligar a trava pós-complementar. Fica
+salvo em `config/regras` no Firestore e vale a partir do próximo sorteio.
+
 ## Observação sobre a regra "proprietário"
 
 O campo "É proprietário?" é hoje apenas informativo (fica salvo e visível na lista do
-painel), não bloqueia a inscrição — a planilha original não tinha essa restrição. Se
-proprietário/inquilino deve interferir em quem pode concorrer, me avise que ajusto a
-regra em `sorteio.js`.
+painel), não bloqueia a inscrição. Se proprietário/inquilino deve interferir em quem
+pode concorrer, me avise que ajusto a regra em `sorteio.js`.

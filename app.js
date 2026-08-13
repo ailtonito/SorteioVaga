@@ -1,16 +1,32 @@
 // ============================================================
-// APP.JS — Firebase init, roteamento e formulário público
+// APP.JS — Firebase init, roteamento, regras e formulário público
 // ============================================================
 
 firebase.initializeApp(window.FIREBASE_CONFIG);
 const auth = firebase.auth();
 const db = firebase.firestore();
 
-const TOTAL_VAGAS = (window.SORTEIO_CONFIG && window.SORTEIO_CONFIG.totalVagas) || 36;
-
 if (window.EMAILJS_CONFIG && window.EMAILJS_CONFIG.publicKey) {
   emailjs.init({ publicKey: window.EMAILJS_CONFIG.publicKey });
 }
+
+// ---------- regras (config/regras no Firestore, com fallback local) ----------
+window.REGRAS = {
+  totalVagas: (window.SORTEIO_CONFIG && window.SORTEIO_CONFIG.totalVagas) || 36,
+  priorizarNovos: true,
+  travarAposComplementar: true
+};
+
+function aplicarRegras(dados) {
+  window.REGRAS = { ...window.REGRAS, ...dados };
+  montarSelectQualVaga();
+  carregarGridPublico();
+  if (window.AdminPanel && window.AdminPanel.onRegrasAtualizadas) window.AdminPanel.onRegrasAtualizadas();
+}
+
+db.collection('config').doc('regras').onSnapshot(doc => {
+  aplicarRegras(doc.exists ? doc.data() : {});
+}, () => aplicarRegras({}));
 
 // ---------- roteamento ----------
 const viewForm = document.getElementById('viewForm');
@@ -47,14 +63,16 @@ mostrarView();
 // ---------- grid decorativo / status público ----------
 function renderSpotGrid(container, resultadoMap) {
   container.innerHTML = '';
-  for (let v = 1; v <= TOTAL_VAGAS; v++) {
+  const total = window.REGRAS.totalVagas;
+  for (let v = 1; v <= total; v++) {
     const info = resultadoMap.get(v);
     const div = document.createElement('div');
-    div.className = 'spot' + (info ? ' ' + info.tipo : ' free');
+    div.className = 'spot' + (info ? ' sorted' : ' free');
     div.innerHTML = String(v).padStart(2, '0') + (info ? `<small>${info.apto}</small>` : '');
     container.appendChild(div);
   }
 }
+window.renderSpotGrid = renderSpotGrid;
 
 function carregarGridPublico() {
   db.collection('sorteio').doc('atual').get().then(doc => {
@@ -68,7 +86,6 @@ function carregarGridPublico() {
     renderSpotGrid(document.getElementById('spotGridPublic'), new Map());
   });
 }
-carregarGridPublico();
 
 // ---------- liga/desliga inscrições ----------
 db.collection('config').doc('geral').onSnapshot(doc => {
@@ -78,18 +95,22 @@ db.collection('config').doc('geral').onSnapshot(doc => {
   const toggle = document.getElementById('toggleInscricoes');
   if (toggle) toggle.checked = aberto;
 }, () => {
-  // se o doc/config ainda não existe ou faltam permissões, assume aberto
   document.getElementById('cardForm').style.display = 'block';
   document.getElementById('cardFormClosed').style.display = 'none';
 });
 
 // ---------- select "qual vaga" ----------
-const qualVagaSelect = document.getElementById('qualVaga');
-for (let v = 1; v <= TOTAL_VAGAS; v++) {
-  const opt = document.createElement('option');
-  opt.value = v;
-  opt.textContent = 'Vaga ' + v;
-  qualVagaSelect.appendChild(opt);
+function montarSelectQualVaga() {
+  const qualVagaSelect = document.getElementById('qualVaga');
+  const atual = qualVagaSelect.value;
+  qualVagaSelect.innerHTML = '';
+  for (let v = 1; v <= window.REGRAS.totalVagas; v++) {
+    const opt = document.createElement('option');
+    opt.value = v;
+    opt.textContent = 'Vaga ' + v;
+    qualVagaSelect.appendChild(opt);
+  }
+  if (atual) qualVagaSelect.value = atual;
 }
 
 document.querySelectorAll('input[name=usouVaga]').forEach(input => {
@@ -119,7 +140,7 @@ document.getElementById('formInscricao').addEventListener('submit', async (e) =>
   }
 
   const usouVaga = usouVagaEl.value === 'sim';
-  const vagaAnterior = usouVaga ? Number(qualVagaSelect.value) : null;
+  const vagaAnterior = usouVaga ? Number(document.getElementById('qualVaga').value) : null;
 
   const btn = document.getElementById('btnEnviar');
   btn.disabled = true;

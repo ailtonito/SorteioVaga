@@ -154,6 +154,8 @@
   .badge.fixed{ background:#2c3b33; color:var(--green);}
   .badge.sorted{ background:#3a3115; color:var(--yellow);}
   .badge.reserva{ background:#3a2225; color:#f18b93;}
+  .badge.novo{ background:#2c3b33; color:var(--green);}
+  .badge.antigo{ background:#2c313a; color:var(--steel);}
 
   .row-actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;}
   .switch-line{ display:flex; align-items:center; justify-content:space-between; gap:10px;}
@@ -260,12 +262,40 @@
     </div>
 
     <div class="card">
+      <h2>Regras do sorteio</h2>
+      <label for="regraTotalVagas">Total de vagas</label>
+      <input type="text" inputmode="numeric" id="regraTotalVagas" value="36">
+
+      <div class="switch-line" style="margin-top:16px;">
+        <div>
+          <strong style="font-size:14px;">Priorizar quem nunca teve vaga</strong>
+          <p class="small-note" style="margin-top:2px;">Novos sorteiam primeiro; quem já teve vaga só disputa o que sobrar.</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="regraPriorizarNovos" checked>
+          <span class="track"></span>
+        </label>
+      </div>
+
+      <div class="switch-line" style="margin-top:16px;">
+        <div>
+          <strong style="font-size:14px;">Travar após sorteio complementar</strong>
+          <p class="small-note" style="margin-top:2px;">Depois do complementar, quem já foi sorteado permanece com a vaga — "Sorteio principal" fica bloqueado até você zerar o resultado.</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="regraTravar" checked>
+          <span class="track"></span>
+        </label>
+      </div>
+
+      <button class="primary" id="btnSalvarRegras">Salvar regras</button>
+      <div class="msg" id="regrasMsg"></div>
+    </div>
+
+    <div class="card">
       <h2>Quadro de vagas</h2>
       <div id="spotGridAdmin" class="spot-grid"></div>
-      <div class="row-actions">
-        <span class="badge fixed">Fixa (vaga anterior)</span>
-        <span class="badge sorted">Sorteada</span>
-      </div>
+      <p class="small-note">Vagas preenchidas em amarelo. Todas foram sorteadas — ninguém mantém vaga fixa.</p>
     </div>
 
     <div class="card">
@@ -280,7 +310,8 @@
 
     <div class="card">
       <h2>Rodar sorteio</h2>
-      <p class="small-note">O sorteio principal considera todos os inscritos sem vaga fixa. O complementar sorteia apenas quem ficou na reserva, usando as vagas que sobraram livres.</p>
+      <p class="small-note">Sorteio principal: quem nunca teve vaga ("novo") tem prioridade — se sobrar vaga depois de sortear todos os novos, quem já teve vaga antes ("antigo") disputa o restante. Sem vaga disponível, vai para a reserva. O complementar sorteia só quem ficou na reserva (novos primeiro), usando vagas que forem liberadas depois — e a partir daí o resultado fica travado. Ajuste esse comportamento na caixa "Regras do sorteio" acima.</p>
+      <div class="msg info show" id="avisoTravado" style="display:none;">Resultado travado pelo sorteio complementar. Zere o resultado para rodar o sorteio principal de novo.</div>
       <div class="row-actions">
         <button class="secondary" id="btnSorteioPrincipal">Sorteio principal</button>
         <button class="secondary" id="btnSorteioComplementar">Sorteio complementar</button>
@@ -293,7 +324,7 @@
       <h2>Resultado</h2>
       <div style="overflow-x:auto;">
         <table id="tabelaResultado">
-          <thead><tr><th>Vaga</th><th>Nome</th><th>Apto</th></tr></thead>
+          <thead><tr><th>Vaga</th><th>Nome</th><th>Apto</th><th>Grupo</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
