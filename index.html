@@ -166,6 +166,30 @@
   .switch input:checked + .track{ background:var(--green);}
   .switch input:checked + .track:before{ transform:translateX(20px);}
 
+  .upload-box{
+    border:1px dashed #454a52; border-radius:8px; padding:16px; text-align:center;
+    cursor:pointer; background:#15171A;
+  }
+  .upload-box input{ display:none; }
+  .upload-box .upload-label{ color:var(--steel); font-size:13px; }
+  .upload-box.has-file{ border-color:var(--yellow); border-style:solid; }
+  .upload-filename{ color:var(--yellow); font-size:13px; margin-top:6px; word-break:break-all; }
+  .progress-bar{ height:6px; border-radius:999px; background:#33373d; margin-top:10px; overflow:hidden; display:none;}
+  .progress-bar.show{ display:block; }
+  .progress-bar .fill{ height:100%; width:0%; background:var(--yellow); transition:width .2s; }
+  .link-doc{ color:var(--yellow); font-size:12px; text-decoration:underline; }
+
+  .badge.pendente{ background:#3a3115; color:var(--yellow); }
+  .badge.aprovado{ background:#2c3b33; color:var(--green); }
+  .badge.rejeitado{ background:#3a2225; color:#f18b93; }
+  .valid-actions{ display:flex; gap:4px; margin-top:4px; }
+  .btn-mini{
+    border:1px solid #454a52; background:transparent; color:var(--line-white);
+    border-radius:4px; padding:3px 7px; font-size:11px; cursor:pointer; font-family:'Inter';
+  }
+  .btn-mini.aprovar:hover{ border-color:var(--green); color:var(--green); }
+  .btn-mini.rejeitar:hover{ border-color:var(--red); color:var(--red); }
+
   footer{ text-align:center; color:var(--steel-dark); font-size:12px; padding:20px; }
   .hide{ display:none !important; }
   .small-note{ font-size:12px; color:var(--steel); margin-top:6px;}
@@ -203,6 +227,9 @@
         <label for="apto">Apartamento (nº + bloco)</label>
         <input type="text" id="apto" required placeholder="Ex: 148B">
 
+        <label for="telefone">Telefone / celular (WhatsApp)</label>
+        <input type="text" id="telefone" required placeholder="(11) 91234-5678" inputmode="tel">
+
         <label>Você é proprietário do imóvel?</label>
         <div class="radio-group">
           <input type="radio" name="proprietario" id="propSim" value="sim">
@@ -225,6 +252,15 @@
           <p class="small-note">Essa vaga fica reservada para você — não entra no sorteio.</p>
         </div>
 
+        <label>Documento do veículo (PDF ou imagem, até 20MB)</label>
+        <div class="upload-box" id="uploadBox">
+          <input type="file" id="arquivoDocumento" accept="application/pdf,image/*">
+          <div class="upload-label" id="uploadLabel">Toque para escolher o arquivo do seu celular/computador</div>
+          <div class="upload-filename" id="uploadFilename" style="display:none;"></div>
+        </div>
+        <div class="progress-bar" id="uploadProgressBar"><div class="fill" id="uploadProgressFill"></div></div>
+        <p class="small-note">Aceita CRLV, nota fiscal ou similar. Só PDF ou imagem (jpg, png, etc.), máximo 20MB. O arquivo é enviado só para a administração do condomínio — não fica salvo em nenhuma conta sua, nem exige login.</p>
+
         <button type="submit" class="primary" id="btnEnviar">Confirmar inscrição</button>
         <div class="msg" id="formMsg"></div>
       </form>
@@ -234,21 +270,26 @@
   <!-- ============ VIEW: LOGIN ADMIN ============ -->
   <section id="viewLogin" class="hide">
     <div class="card">
-      <h2>Área do síndico</h2>
+      <h2 id="loginTitulo">Área do síndico</h2>
       <label for="loginEmail">E-mail</label>
       <input type="email" id="loginEmail" placeholder="seu@email.com">
       <label for="loginSenha">Senha</label>
       <input type="password" id="loginSenha" placeholder="••••••••">
       <button class="primary" id="btnLogin">Entrar</button>
+      <button class="ghost" id="btnMostrarCriarConta" style="margin-top:14px;">Fui convidado como colaborador — criar minha conta</button>
+      <button class="primary hide" id="btnCriarConta">Criar conta de colaborador</button>
+      <button class="ghost hide" id="btnVoltarLogin">Voltar para o login</button>
       <div class="msg" id="loginMsg"></div>
-      <p class="small-note">Conta criada manualmente no Firebase Authentication (Email/Senha) do projeto.</p>
+      <p class="small-note">Só cria conta quem já foi convidado pelo síndico com o mesmo e-mail. Sem convite, o painel não abre.</p>
     </div>
   </section>
 
   <!-- ============ VIEW: ADMIN ============ -->
   <section id="viewAdmin" class="hide">
 
-    <div class="card">
+    <p class="small-note" id="papelBadge" style="text-align:right; margin:-8px 0 12px;"></p>
+
+    <div class="card" id="cardToggleInscricoes">
       <div class="switch-line">
         <div>
           <h2 style="margin-bottom:2px;">Inscrições abertas</h2>
@@ -261,7 +302,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardRegras">
       <h2>Regras do sorteio</h2>
       <label for="regraTotalVagas">Total de vagas</label>
       <input type="text" inputmode="numeric" id="regraTotalVagas" value="36">
@@ -298,11 +339,35 @@
       <p class="small-note">Vagas preenchidas em amarelo. Todas foram sorteadas — ninguém mantém vaga fixa.</p>
     </div>
 
+    <div class="card" id="cardDocumentos">
+      <h2>Documentos dos veículos</h2>
+      <label for="pastaDriveId">Pasta do Google Drive (link ou ID)</label>
+      <input type="text" id="pastaDriveId" placeholder="Cole aqui o link da pasta ou só o ID">
+      <p class="small-note">Crie uma pasta no seu Google Drive, cole o link dela aqui. Os documentos enviados pelos moradores são copiados automaticamente para essa pasta assim que o servidor processa o envio (pode levar alguns segundos).</p>
+      <button class="primary" id="btnSalvarPastaDrive">Salvar pasta</button>
+      <div class="msg" id="pastaDriveMsg"></div>
+    </div>
+
+    <div class="card" id="cardColaboradores">
+      <h2>Colaboradores</h2>
+      <p class="small-note" style="margin-top:0;">Convide outra pessoa para ajudar a gerenciar o sorteio. Ela recebe um e-mail e pode criar a própria conta de acesso a este painel.</p>
+      <label for="emailColaborador">E-mail do colaborador</label>
+      <input type="email" id="emailColaborador" placeholder="colega@email.com">
+      <button class="primary" id="btnConvidarColaborador">Convidar colaborador</button>
+      <div class="msg" id="colaboradorMsg"></div>
+      <div style="margin-top:16px;">
+        <table id="tabelaColaboradores">
+          <thead><tr><th>E-mail</th><th>Papel</th><th>Convidado em</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="card">
       <h2>Inscritos (<span id="countInscritos">0</span>)</h2>
       <div style="overflow-x:auto;">
         <table id="tabelaInscritos">
-          <thead><tr><th>Nome</th><th>Apto</th><th>Propriet.</th><th>Situação</th></tr></thead>
+          <thead><tr><th>Nome</th><th>Apto</th><th>Telefone</th><th>Propriet.</th><th>Situação</th><th>Documento</th><th>Validação</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -352,6 +417,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
