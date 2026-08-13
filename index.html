@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sorteio de Vagas · Condomínio</title>
+<meta name="theme-color" content="#1C1F22">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --asphalt:#1C1F22;
+    --asphalt-2:#26292E;
+    --line-white:#F5F5F0;
+    --yellow:#F5B70A;
+    --green:#4C9A6A;
+    --red:#D64550;
+    --steel:#8B93A1;
+    --steel-dark:#565D68;
+    --radius:10px;
+    --shadow:0 8px 24px rgba(0,0,0,.28);
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;}
+  html,body{
+    background:var(--asphalt);
+    color:var(--line-white);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+  }
+  .mono{font-family:'JetBrains Mono',monospace;}
+  .display{font-family:'Oswald',sans-serif; text-transform:uppercase; letter-spacing:.04em;}
+
+  /* hazard stripe divider */
+  .hazard{
+    height:8px;
+    background:repeating-linear-gradient(135deg,var(--yellow) 0 14px, var(--asphalt-2) 14px 28px);
+  }
+
+  header.top{
+    padding:28px 20px 18px;
+    text-align:center;
+    border-bottom:1px solid #33373d;
+  }
+  header.top h1{
+    font-size:clamp(22px,5vw,34px);
+    margin:0 0 4px;
+    color:var(--line-white);
+  }
+  header.top p{
+    margin:0;
+    color:var(--steel);
+    font-size:14px;
+  }
+  nav.tabs{
+    display:flex; justify-content:center; gap:6px; margin-top:14px; flex-wrap:wrap;
+  }
+  nav.tabs button{
+    background:none; border:1px solid #3a3f46; color:var(--steel);
+    padding:7px 14px; border-radius:999px; font-family:'Oswald',sans-serif;
+    letter-spacing:.05em; text-transform:uppercase; font-size:12px; cursor:pointer;
+  }
+  nav.tabs button.active{ background:var(--yellow); color:var(--asphalt); border-color:var(--yellow); font-weight:600;}
+
+  main{ max-width:760px; margin:0 auto; padding:28px 16px 80px; }
+
+  /* signature: grid of numbered spot tiles */
+  .spot-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(46px,1fr));
+    gap:6px;
+    margin:22px 0 30px;
+  }
+  .spot{
+    aspect-ratio:1/1;
+    border-radius:6px;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'JetBrains Mono',monospace; font-weight:700; font-size:13px;
+    background:var(--asphalt-2);
+    color:var(--steel);
+    border:1px solid #34383e;
+    position:relative;
+  }
+  .spot.free{ color:var(--steel);}
+  .spot.fixed{ background:#2c3b33; color:var(--green); border-color:#3a5443;}
+  .spot.sorted{ background:#3a3115; color:var(--yellow); border-color:#5c4c1c;}
+  .spot small{
+    position:absolute; bottom:2px; font-size:7px; font-family:'Inter';
+    max-width:90%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    color:inherit; opacity:.85;
+  }
+
+  .card{
+    background:var(--asphalt-2);
+    border:1px solid #34383e;
+    border-radius:var(--radius);
+    padding:22px;
+    box-shadow:var(--shadow);
+    margin-bottom:20px;
+  }
+  .card h2{
+    font-family:'Oswald',sans-serif; text-transform:uppercase; letter-spacing:.04em;
+    font-size:18px; margin:0 0 16px; color:var(--yellow);
+  }
+  label{
+    display:block; font-size:13px; color:var(--steel); margin:14px 0 6px;
+    text-transform:uppercase; letter-spacing:.03em;
+  }
+  input[type=text],input[type=email],input[type=password],select{
+    width:100%; padding:11px 12px; border-radius:6px;
+    border:1px solid #454a52; background:#15171A; color:var(--line-white);
+    font-size:15px; font-family:'Inter';
+  }
+  input:focus,select:focus{ outline:2px solid var(--yellow); outline-offset:1px;}
+  .radio-group{ display:flex; gap:10px; margin-top:6px;}
+  .radio-group label.opt{
+    flex:1; text-align:center; padding:10px; border-radius:6px; border:1px solid #454a52;
+    cursor:pointer; text-transform:none; letter-spacing:0; font-size:14px; margin:0;
+    color:var(--line-white); background:#15171A;
+  }
+  .radio-group input{ display:none; }
+  .radio-group input:checked + label.opt{ background:var(--yellow); color:var(--asphalt); border-color:var(--yellow); font-weight:600;}
+  .radio-group label.opt{display:block;}
+
+  .field-hidden{ display:none; }
+
+  button.primary{
+    width:100%; margin-top:22px; padding:14px; border:none; border-radius:6px;
+    background:var(--yellow); color:var(--asphalt); font-family:'Oswald',sans-serif;
+    text-transform:uppercase; letter-spacing:.05em; font-size:15px; font-weight:700;
+    cursor:pointer;
+  }
+  button.primary:disabled{ background:#4a4d52; color:#8a8d92; cursor:not-allowed;}
+  button.secondary{
+    padding:10px 16px; border-radius:6px; border:1px solid #454a52; background:transparent;
+    color:var(--line-white); font-family:'Oswald',sans-serif; text-transform:uppercase;
+    letter-spacing:.04em; font-size:13px; cursor:pointer;
+  }
+  button.danger{ border-color:var(--red); color:var(--red);}
+  button.ghost{ border:none; background:none; color:var(--steel); text-decoration:underline; cursor:pointer; font-size:13px;}
+
+  .msg{ padding:12px 14px; border-radius:6px; font-size:14px; margin-top:16px; display:none;}
+  .msg.show{ display:block; }
+  .msg.ok{ background:#1e3327; color:var(--green); border:1px solid #2f4d3b;}
+  .msg.err{ background:#3a2225; color:#f18b93; border:1px solid #5c3238;}
+  .msg.info{ background:#242a33; color:#8fb4d9; border:1px solid #34495e;}
+
+  table{ width:100%; border-collapse:collapse; font-size:13px; margin-top:6px;}
+  th,td{ text-align:left; padding:8px 6px; border-bottom:1px solid #33373d;}
+  th{ color:var(--steel); font-weight:600; text-transform:uppercase; font-size:11px; letter-spacing:.03em;}
+  td.vaga{ font-family:'JetBrains Mono',monospace; color:var(--yellow); font-weight:700;}
+  .badge{ font-size:10px; padding:2px 7px; border-radius:999px; text-transform:uppercase; font-weight:700;}
+  .badge.fixed{ background:#2c3b33; color:var(--green);}
+  .badge.sorted{ background:#3a3115; color:var(--yellow);}
+  .badge.reserva{ background:#3a2225; color:#f18b93;}
+
+  .row-actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;}
+  .switch-line{ display:flex; align-items:center; justify-content:space-between; gap:10px;}
+  .switch{ position:relative; width:46px; height:26px; flex:none;}
+  .switch input{ display:none;}
+  .switch .track{ position:absolute; inset:0; background:#454a52; border-radius:999px; transition:.2s;}
+  .switch .track:before{ content:''; position:absolute; width:20px; height:20px; left:3px; top:3px; background:var(--line-white); border-radius:50%; transition:.2s;}
+  .switch input:checked + .track{ background:var(--green);}
+  .switch input:checked + .track:before{ transform:translateX(20px);}
+
+  footer{ text-align:center; color:var(--steel-dark); font-size:12px; padding:20px; }
+  .hide{ display:none !important; }
+  .small-note{ font-size:12px; color:var(--steel); margin-top:6px;}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1 class="display">Sorteio de Vagas</h1>
+  <p>Estacionamento de motos — Condomínio</p>
+  <nav class="tabs">
+    <button id="tabForm" class="active" onclick="location.hash=''">Inscrição</button>
+    <button id="tabAdmin" onclick="location.hash='#admin'">Área do Síndico</button>
+  </nav>
+</header>
+<div class="hazard"></div>
+
+<main>
+
+  <!-- ============ VIEW: FORMULÁRIO PÚBLICO ============ -->
+  <section id="viewForm">
+    <div id="spotGridPublic" class="spot-grid"></div>
+
+    <div class="card" id="cardFormClosed" style="display:none;">
+      <h2>Inscrições encerradas</h2>
+      <p>No momento o síndico fechou o período de inscrição para o sorteio. Volte mais tarde ou entre em contato com a administração.</p>
+    </div>
+
+    <div class="card" id="cardForm">
+      <h2>Inscreva-se no sorteio</h2>
+      <form id="formInscricao">
+        <label for="nome">Nome completo</label>
+        <input type="text" id="nome" required placeholder="Seu nome completo">
+
+        <label for="apto">Apartamento (nº + bloco)</label>
+        <input type="text" id="apto" required placeholder="Ex: 148B">
+
+        <label>Você é proprietário do imóvel?</label>
+        <div class="radio-group">
+          <input type="radio" name="proprietario" id="propSim" value="sim">
+          <label class="opt" for="propSim">Sim, proprietário</label>
+          <input type="radio" name="proprietario" id="propNao" value="nao">
+          <label class="opt" for="propNao">Não, inquilino</label>
+        </div>
+
+        <label>Já usou uma vaga em sorteio anterior?</label>
+        <div class="radio-group">
+          <input type="radio" name="usouVaga" id="usouSim" value="sim">
+          <label class="opt" for="usouSim">Sim</label>
+          <input type="radio" name="usouVaga" id="usouNao" value="nao">
+          <label class="opt" for="usouNao">Não</label>
+        </div>
+
+        <div id="qualVagaWrap" class="field-hidden">
+          <label for="qualVaga">Qual vaga você já usa?</label>
+          <select id="qualVaga"></select>
+          <p class="small-note">Essa vaga fica reservada para você — não entra no sorteio.</p>
+        </div>
+
+        <button type="submit" class="primary" id="btnEnviar">Confirmar inscrição</button>
+        <div class="msg" id="formMsg"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ VIEW: LOGIN ADMIN ============ -->
+  <section id="viewLogin" class="hide">
+    <div class="card">
+      <h2>Área do síndico</h2>
+      <label for="loginEmail">E-mail</label>
+      <input type="email" id="loginEmail" placeholder="seu@email.com">
+      <label for="loginSenha">Senha</label>
+      <input type="password" id="loginSenha" placeholder="••••••••">
+      <button class="primary" id="btnLogin">Entrar</button>
+      <div class="msg" id="loginMsg"></div>
+      <p class="small-note">Conta criada manualmente no Firebase Authentication (Email/Senha) do projeto.</p>
+    </div>
+  </section>
+
+  <!-- ============ VIEW: ADMIN ============ -->
+  <section id="viewAdmin" class="hide">
+
+    <div class="card">
+      <div class="switch-line">
+        <div>
+          <h2 style="margin-bottom:2px;">Inscrições abertas</h2>
+          <p class="small-note" style="margin-top:0;">Liga ou desliga o link público de inscrição.</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggleInscricoes">
+          <span class="track"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Quadro de vagas</h2>
+      <div id="spotGridAdmin" class="spot-grid"></div>
+      <div class="row-actions">
+        <span class="badge fixed">Fixa (vaga anterior)</span>
+        <span class="badge sorted">Sorteada</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Inscritos (<span id="countInscritos">0</span>)</h2>
+      <div style="overflow-x:auto;">
+        <table id="tabelaInscritos">
+          <thead><tr><th>Nome</th><th>Apto</th><th>Propriet.</th><th>Situação</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Rodar sorteio</h2>
+      <p class="small-note">O sorteio principal considera todos os inscritos sem vaga fixa. O complementar sorteia apenas quem ficou na reserva, usando as vagas que sobraram livres.</p>
+      <div class="row-actions">
+        <button class="secondary" id="btnSorteioPrincipal">Sorteio principal</button>
+        <button class="secondary" id="btnSorteioComplementar">Sorteio complementar</button>
+        <button class="danger" id="btnResetSorteio">Zerar resultado</button>
+      </div>
+      <div class="msg" id="sorteioMsg"></div>
+    </div>
+
+    <div class="card" id="cardResultado" style="display:none;">
+      <h2>Resultado</h2>
+      <div style="overflow-x:auto;">
+        <table id="tabelaResultado">
+          <thead><tr><th>Vaga</th><th>Nome</th><th>Apto</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="reservaWrap" style="margin-top:14px; display:none;">
+        <h2 style="font-size:15px;">Reserva</h2>
+        <table id="tabelaReserva">
+          <thead><tr><th>Nome</th><th>Apto</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="row-actions">
+        <button class="secondary" id="btnGerarPdf">Gerar PDF</button>
+        <button class="secondary" id="btnEnviarEmail">Enviar por e-mail</button>
+      </div>
+      <div class="msg" id="resultadoMsg"></div>
+    </div>
+
+    <button class="ghost" id="btnLogout">Sair da área do síndico</button>
+  </section>
+
+</main>
+
+<footer>Sorteio de Vagas · PWA local · dados no Firebase do condomínio</footer>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script src="firebase-config.js"></script>
+<script src="sorteio.js"></script>
+<script src="app.js"></script>
+<script src="admin.js"></script>
+
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
